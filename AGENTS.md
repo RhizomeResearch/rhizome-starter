@@ -1,0 +1,7 @@
+# Maintain the integration examples
+
+Preserve the boundary from Xylax replay and device transform through the Meristax plan, Auxinax step and Lignax reload. Keep the fixtures offline, deterministic and small. Check successful updates independently of consumed batches. Test recovery using actual serialized artifacts.
+
+When implementations or upstream designs change, run the affected example and `python ci/qualify.py local` with sibling checkouts. Update the [example table](README.md), corresponding journey in the docs repository and affected skill evidence together. The portal extracts functions from this checkout. Keep its references valid across moves. Follow each library's approval rules for `docs/designs/` and maintain affected `EGM.md` entries at the source.
+
+Keep release lock updates separate from candidate qualification. Review changed package versions, hashes and the full CPU run before adopting a scheduled lock. Never commit generated wheels, training outputs, private data or issue drafts.
