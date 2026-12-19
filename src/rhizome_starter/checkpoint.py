@@ -2,11 +2,11 @@
 
 from hashlib import sha256
 
-import auxinax.finetune as axft
+import auxinax.training as axt
 import equinox as eqx
 from xylax.core.replay import ReplayState
 
-LIMITS = axft.ArrayCheckpointLimits(
+LIMITS = axt.ArrayCheckpointLimits(
     max_manifest_bytes=2_000_000,
     max_arrays=512,
     max_shards=2048,
@@ -26,10 +26,10 @@ def save(path, model, bundle, state, cursor):
     eqx.tree_serialise_leaves(path / "model.eqx", model)
     (path / "cursor.json").write_text(cursor.to_json())
     (path / "updates").write_text(str(int(state.counters.successful_update)))
-    saved = axft.make_step_state_checkpoint(
+    saved = axt.make_step_state_checkpoint(
         bundle, state, model_checkpoint_id=identity(path)
     )
-    axft.save_array_state_checkpoint(path / "training.axarr", saved, limits=LIMITS)
+    axt.save_array_state_checkpoint(path / "training.axarr", saved, limits=LIMITS)
 
 
 def read(path, model):
@@ -41,14 +41,14 @@ def read(path, model):
 
 def restore(path, bundle, initial):
     model_id = identity(path)
-    restored = axft.load_array_state_checkpoint(
+    restored = axt.load_array_state_checkpoint(
         path / "training.axarr",
         bundle,
         limits=LIMITS,
-        template=axft.make_step_state_checkpoint(
+        template=axt.make_step_state_checkpoint(
             bundle, initial, model_checkpoint_id=model_id
         ),
         model_checkpoint_id=model_id,
         applied_updates=int((path / "updates").read_text()),
     )
-    return axft.step_state_from_checkpoint(restored)
+    return axt.step_state_from_checkpoint(restored)

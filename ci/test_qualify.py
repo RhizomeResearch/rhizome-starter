@@ -3,12 +3,21 @@
 import hashlib
 import io
 import json
+import os
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
-from qualify import LIBRARIES, PYPI, extract_candidate, manifest_pins, released
+from qualify import (
+    LIBRARIES,
+    PYPI,
+    extract_candidate,
+    manifest_pins,
+    released,
+    training_pins,
+)
 
 PAYLOAD = b"candidate"
 DIGEST = hashlib.sha256(PAYLOAD).hexdigest()
@@ -82,3 +91,16 @@ class QualificationTests(unittest.TestCase):
             manifest.write_text(json.dumps({"projects": bad}))
             with self.assertRaises(ValueError):
                 manifest_pins(manifest)
+
+    @patch.dict(os.environ, {}, clear=True)
+    def test_training_peers_default_to_main_and_accept_only_exact_pins(self):
+        self.assertEqual(training_pins(), {})
+        os.environ.update(MERISTAX_REF="main", AUXINAX_REF="")
+        self.assertEqual(training_pins(), {})
+        os.environ["MERISTAX_REF"] = COMMIT
+        self.assertEqual(training_pins(), {"meristax": COMMIT})
+        os.environ["AUXINAX_REF"] = "b" * 40
+        self.assertEqual(training_pins(), {"meristax": COMMIT, "auxinax": "b" * 40})
+        os.environ["AUXINAX_REF"] = "branch"
+        with self.assertRaisesRegex(ValueError, "auxinax commit"):
+            training_pins()

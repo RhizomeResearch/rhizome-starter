@@ -3,8 +3,8 @@
 import equinox as eqx
 import jax
 import lignax
-import meristax.finetune as mxft
 import meristax.quantize as mxq
+import meristax.training as mxt
 from lignax import ptq
 
 from rhizome_starter.evaluate import accuracy, batches, check_equal, logits, run
@@ -24,7 +24,7 @@ def experiment(path):
     gptq = eqx.tree_at(lambda m: m.features.weight, base, fitted)
     prepared = prepare(base)
     int4 = lignax.convert(prepared)
-    fixed = fit(mxq.prepare_fixed_codes(int4), spec=mxft.quant_scales_trainable_spec())
+    fixed = fit(mxq.prepare_fixed_codes(int4), spec=mxt.quant_scales_trainable_spec())
     recovered = mxq.freeze_codes(fixed.model)
     check_equal(recovered.features.weight.values, int4.features.weight.values)
     candidates = {

@@ -4,12 +4,12 @@ from dataclasses import dataclass
 from typing import Any
 
 import auxinax
-import auxinax.finetune as axft
+import auxinax.training as axt
 import equinox as eqx
 import jax
 import jax.numpy as jnp
-import meristax.finetune as mxft
 import meristax.quantize as mxq
+import meristax.training as mxt
 import numpy as np
 from meristax.core.ops import softmax_cross_entropy_with_integer_labels
 
@@ -28,7 +28,7 @@ def classification(model, state, key, batch):
 @dataclass
 class Run:
     model: Any
-    state: Any
+    state: axt.TrainState
     losses: list[float]
     records: list[int]
     parameters: int
@@ -39,7 +39,7 @@ def fit(
     model=None,
     *,
     loss=classification,
-    spec=None,
+    spec: mxt.TrainableSpec | None = None,
     optimizer="adamw",
     save_at=None,
     resume=None,
@@ -48,6 +48,7 @@ def fit(
     compressed=False,
     qat=False,
 ):
+    """Train a fresh classifier by default, or select parameters on a supplied model."""
     if model is None:
         model = Classifier()
     cursor = None
@@ -57,12 +58,10 @@ def fit(
     cursor = stream.state
     if cursor.total_batches % accumulation:
         raise ValueError("This example requires complete accumulation windows")
-    plan = mxft.prepare_finetune(
-        model, trainable=spec or mxft.TrainableSpec(mode="full")
+    plan: mxt.TrainingPlan = mxt.prepare_training(
+        model, trainable=spec or mxt.TrainableSpec(mode="full")
     )
-    builder = {"adamw": axft.adamw_from_plan, "muon": axft.muon_adam_from_plan}[
-        optimizer
-    ]
+    builder = {"adamw": axt.adamw_from_plan, "muon": axt.muon_adam_from_plan}[optimizer]
     bundle = builder(
         plan,
         total_steps=cursor.total_batches // accumulation,
@@ -70,18 +69,18 @@ def fit(
         schedule="constant",
         accumulation_steps=accumulation,
         weight_decay=0.0,
-        group_rules=axft.qat_group_rules(scale_lr_multiplier=0.5) if qat else (),
-        state_quantization=axft.StateQuantizationConfig(
+        group_rules=axt.qat_group_rules(scale_lr_multiplier=0.5) if qat else (),
+        state_quantization=axt.StateQuantizationConfig(
             enabled=True, codec=auxinax.CompandedCodec(group_size=16, min_size=128)
         )
         if compressed
         else None,
     )
     params = plan.trainable
-    state = axft.init_finetune_step_state(bundle, params, rng_seed=123)
+    state = axt.init_train_state(bundle, params, rng_seed=123)
     if resume:
         state = checkpoint.restore(resume, bundle, state)
-    step = axft.make_finetune_update_step(loss, bundle)
+    step = axt.make_train_step(loss, bundle)
 
     @eqx.filter_jit
     def update(params, state, frozen, raw, run_key):

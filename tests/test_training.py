@@ -27,12 +27,15 @@ def test_mask_excludes_padded_loss():
     assert float(loss([False, False], 1)) == 0
 
 
-def test_real_rows_and_accumulation():
+def test_training_from_scratch_updates_both_layers_after_accumulation():
     result = fit(accumulation=2)
     assert sorted(result.records) == list(range(30))
     assert int(result.state.counters.successful_update) == 2
     assert result.losses[-1] < result.losses[0]
-    assert not np.array_equal(result.model.head.weight, Classifier().head.weight)
+    initial = Classifier()
+    assert result.parameters == sum(p.size for p in jax.tree.leaves(initial))
+    assert not np.array_equal(result.model.features.weight, initial.features.weight)
+    assert not np.array_equal(result.model.head.weight, initial.head.weight)
 
 
 def test_device_batch():
@@ -52,25 +55,23 @@ def test_device_batch():
 
 
 def test_rejected_window_does_not_count_as_update():
-    import auxinax.finetune as axft
-    import meristax.finetune as mxft
+    import auxinax.training as axt
+    import meristax.training as mxt
 
     from rhizome_starter.evaluate import check_equal
 
-    plan = mxft.prepare_finetune(
-        Classifier(), trainable=mxft.TrainableSpec(mode="full")
-    )
-    bundle = axft.adamw_from_plan(
+    plan = mxt.prepare_training(Classifier(), trainable=mxt.TrainableSpec(mode="full"))
+    bundle = axt.adamw_from_plan(
         plan, total_steps=2, base_lr=0.01, schedule="constant", accumulation_steps=2
     )
-    state = axft.init_finetune_step_state(bundle, plan.trainable, rng_seed=123)
+    state = axt.init_train_state(bundle, plan.trainable, rng_seed=123)
 
     def loss(model, state, key, offset):
         x = model.head.bias[0]
         # At zero the primal is finite but the square-root derivative diverges.
         return jnp.sqrt(x - jax.lax.stop_gradient(x) + offset), state
 
-    step = axft.make_finetune_update_step(loss, bundle)
+    step = axt.make_train_step(loss, bundle)
     params = plan.trainable
     for offset in (1.0, 0.0):
         params, state, info = step(params, state, plan.frozen, jnp.array(offset))

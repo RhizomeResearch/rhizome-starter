@@ -57,6 +57,16 @@ def manifest_pins(path):
     }
 
 
+def training_pins():
+    """Keep coordinated pre-release checks on the same pair of training APIs."""
+    pins = {}
+    for slug in ("meristax", "auxinax"):
+        ref = os.getenv(f"{slug.upper()}_REF")
+        if ref and ref != "main":
+            pins[slug] = validate(ref, r"[0-9a-f]{40}", f"{slug} commit")
+    return pins
+
+
 def from_main(slug, directory, commit):
     if commit is None:
         with fetch(slug, "repository/commits/main") as response:
@@ -186,7 +196,12 @@ def main():
             )
         uv("sync", "--locked", "--python", sys.executable)
     else:
-        wheels = prepare(mode, manifest_pins(args.manifest) if args.manifest else {})
+        pins = {}
+        if args.manifest:
+            pins = manifest_pins(args.manifest)
+        elif args.mode in {"candidate", "default"}:
+            pins = training_pins()
+        wheels = prepare(mode, pins)
         if args.build_only:
             return
         if mode == "local" and not released(lock):

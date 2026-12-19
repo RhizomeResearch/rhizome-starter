@@ -1,4 +1,4 @@
-"""Check the first resumed step in a new interpreter, then verify INT4 inference."""
+"""Train from scratch, verify the resumed updates, then check INT4 inference."""
 
 import subprocess
 import sys
@@ -30,6 +30,7 @@ def experiment(path, local=None):
     loaded, size = reload_model(path / "int4", converted, Classifier())
     check_equal(logits(converted, valid), logits(loaded, valid))
     return {
+        "trainable": full.parameters,
         "loss": full.losses,
         "updates": int(full.state.counters.successful_update),
         "float_accuracy": accuracy(full.model, valid),
