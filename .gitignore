@@ -8,3 +8,7 @@ __pycache__/
 dist/
 .rhizome/issues/
 artifact-staging/
+.devenv*
+devenv.local.nix
+devenv.local.yaml
+.direnv/

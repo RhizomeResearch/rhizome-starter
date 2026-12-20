@@ -6,4 +6,6 @@ When implementations or upstream designs change, run the affected example and `p
 
 Keep release lock updates separate from candidate qualification. Preserve explicit reinstalls in `ci/qualify.py local` because `uv sync` can reuse a previous candidate with the same version. For coordinated training API changes, [pin both GitLab revisions](README.md#release-checks) and check the resolved commits in `.wheels/qualification.json`.
 
+On NixOS, run `devenv shell -- python ci/qualify.py local` for the JAX runtime libraries. Keep automatic sync off on shell entry to preserve candidate wheels and the optional `cuda` extra. Let JAX select the local backend. Keep `devenv test`, qualification and CI on CPU.
+
 Review changed package versions, hashes and the full CPU run before adopting a scheduled lock. Never commit generated wheels, training outputs, private data or issue drafts.

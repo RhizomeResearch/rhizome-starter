@@ -1,21 +1,41 @@
 # Rhizome starter
 
-Train a small image classifier from scratch, resume in another process, then check a quantized model after reload. The same input, training and evaluation code supports paired retrieval, adapters and optimizer experiments. Use Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
+Train a small image classifier from scratch, resume in another process, then check a quantized model after reload. The same input, training and evaluation code supports paired retrieval, adapters and optimizer experiments.
 
 ## Run locally
 
-The current candidate lock points at four wheels in `.wheels/`. Place `xylax`, `meristax`, `auxinax` and `lignax` next to this checkout and run
+With Nix and [devenv](https://devenv.sh/), run `devenv shell` from the repository root. If you use direnv, review
+`.envrc` and run `direnv allow` once for automatic shell activation. The shell provides Python 3.12, uv and the native
+libraries for JAX. Without Nix, use Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
+
+Install the locked PyPI releases and run the first example. The default install needs no CUDA packages.
+Dependency setup needs network access. The experiments use offline fixtures.
 
 ```sh
-python ci/qualify.py local --build-only
-uv sync --locked --find-links .wheels
-export JAX_PLATFORMS=cpu
+uv sync --locked
 uv run --no-sync python examples/train_and_resume.py
 ```
 
-If you already installed a candidate, run `python ci/qualify.py local` in place of the first two commands. It rebuilds and reinstalls all four libraries even when their versions are unchanged, then runs the full CPU suite.
+### NVIDIA GPUs
 
-With a released PyPI lock, replace the first two commands with `uv sync --locked`. For a standalone checkout, `python ci/qualify.py main` downloads, builds and tests the four GitLab main revisions. See `.wheels/qualification.json` for their identities. Dependency setup needs network access. The experiments themselves use offline fixtures.
+On Linux x86_64 or aarch64 with a [CUDA 13 compatible GPU and driver](https://docs.jax.dev/en/latest/installation.html#nvidia-gpu),
+use the `cuda` extra. On NixOS the shell exposes the host driver via `/run/opengl-driver/lib`. If you previously
+exported `JAX_PLATFORMS=cpu`, run `unset JAX_PLATFORMS` to restore automatic selection. Check that JAX sees a GPU
+before starting a training run.
+
+```sh
+uv sync --locked --extra cuda
+uv run --no-sync python -c "import jax; print(jax.devices('gpu'))"
+```
+
+Use `uv run --no-sync` for examples to keep the installed extras. A plain `uv sync --locked` restores the default install.
+
+### Test the installed stack
+
+After setup, `devenv test` runs the CPU suite against the packages in `.devenv/state/venv`. CI and
+`ci/qualify.py` also select CPU explicitly. To check local library changes, place `xylax`, `meristax`, `auxinax`
+and `lignax` next to this checkout and run `python ci/qualify.py local`. To test the GitLab default branches, run
+`python ci/qualify.py main`. Both commands install the selected wheels and record them in `.wheels/qualification.json`.
 
 ## Train from scratch or adapt a model
 
@@ -42,7 +62,14 @@ Each run writes a fresh directory under `outputs/` with metrics and any artifact
 | [examples/parameter_efficient.py](examples/parameter_efficient.py) | Head, head plus bias and rank-two LoRA parameter counts and successful updates |
 | [examples/optimizer_comparison.py](examples/optimizer_comparison.py) | Successful steps, loss and state bytes for AdamW, Muon/Adam and compressed AdamW |
 
-Use `uv run --no-sync pytest -q` for the suite. To exercise data sharding run `XLA_FLAGS=--xla_force_host_platform_device_count=4 uv run --no-sync pytest -q tests/test_training.py -k device_batch`. These checks cover CPU correctness. Measure accuracy, throughput and peak memory separately on representative data and hardware. Keep local data and outputs out of version control.
+Run the CPU suite and the four-device sharding check directly with
+
+```sh
+JAX_PLATFORMS=cpu uv run --no-sync pytest -q
+JAX_PLATFORMS=cpu XLA_FLAGS=--xla_force_host_platform_device_count=4 uv run --no-sync pytest -q tests/test_training.py -k device_batch
+```
+
+Measure accuracy, throughput and peak memory separately on representative data and hardware. Keep local data and outputs out of version control.
 
 ## Bring an agent
 
