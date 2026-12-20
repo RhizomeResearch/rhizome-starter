@@ -4,6 +4,10 @@ Train a small image classifier from scratch, resume in another process, then che
 
 ## Run locally
 
+To start a new project, select **Use this template** on [GitHub](https://github.com/RhizomeResearch/rhizome-starter)
+and clone the new repository. To follow the [training journeys](https://docs.rhizome-labs.com/journeys/), you can
+also clone this repository directly.
+
 With Nix and [devenv](https://devenv.sh/), run `devenv shell` from the repository root. If you use direnv, review
 `.envrc` and run `direnv allow` once for automatic shell activation. The shell provides Python 3.12, uv and the native
 libraries for JAX. Without Nix, use Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/).
@@ -73,10 +77,13 @@ Measure accuracy, throughput and peak memory separately on representative data a
 
 ## Bring an agent
 
-Use [the integration skill](https://docs.rhizome-labs.com/agent-skills.md) with `npx skills add RhizomeResearch/skills --skill rhizome` once the mirror is live, or `npx skills add ../skills --skill rhizome` with a sibling distribution checkout. Run `uvx library-skills scan --json` to inspect the installed packages.
+Install [the integration skill](https://docs.rhizome-labs.com/agent-skills) from your project root with `npx skills add RhizomeResearch/skills --skill rhizome`. Run `uvx library-skills scan --json` to inspect skills included in the installed Python packages.
 
 ## Release checks
 
-GitLab is authoritative. The GitHub template mirror is `RhizomeResearch/rhizome-starter`. Check its revision against the GitLab tag before sharing it. A scheduled `latest` job proposes a PyPI-only lock for review. Tags require a passing `locked` suite. A library pipeline submits its verified wheel to `candidate` alongside three builds from `main` by default. Grant the starter job token read access to verified library artifacts in the upstream projects. No credentials belong in this template.
+GitLab is authoritative. The weekly schedule tests the four upstream default branches on Python 3.12 and 3.13.
+Its `latest` job tests an upgraded PyPI lock and saves `uv.lock` for review. Tags require a passing `locked` suite.
+A library pipeline submits its verified wheel to `candidate` alongside three builds from `main` by default.
+Grant the starter job token read access to verified library artifacts in the upstream projects. No credentials belong in this template.
 
 When Meristax and Auxinax change together, set `MERISTAX_REF` and `AUXINAX_REF` to their full GitLab commit hashes on the starter's candidate-lock pipeline. Use the same `AUXINAX_REF` in the Meristax pipeline and `MERISTAX_REF` in the Auxinax pipeline. Each non-tag pipeline forwards its peer's pinned commit to the starter. The verified wheel always supplies the candidate library. Check the commits in `.wheels/qualification.json`. Once both changes land, rerun without pins to qualify the default branches.
